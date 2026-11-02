@@ -126,12 +126,25 @@ void EspIdfWiFiBackend::onIpEvent_(int32_t id, void* data) {
     }
 }
 
+static std::string netifIp(esp_netif_t* nif) {
+    esp_netif_ip_info_t ip{};
+    if (!nif || esp_netif_get_ip_info(nif, &ip) != ESP_OK || ip.ip.addr == 0) return {};
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), IPSTR, IP2STR(&ip.ip));
+    return buf;
+}
+
 bool EspIdfWiFiBackend::isConnected() {
-    return connected_.load() && gotIp_.load();
+    if (connected_.load() && gotIp_.load()) return true;
+    return opts_.wiredNetifKey &&
+           !netifIp(esp_netif_get_handle_from_ifkey(opts_.wiredNetifKey)).empty();
 }
 
 std::string EspIdfWiFiBackend::currentIp() {
-    if (!gotIp_.load() || !staNetif_) return {};
+    if (!gotIp_.load() || !staNetif_) {
+        return opts_.wiredNetifKey ? netifIp(esp_netif_get_handle_from_ifkey(opts_.wiredNetifKey))
+                                   : std::string();
+    }
     esp_netif_ip_info_t ip{};
     if (esp_netif_get_ip_info(staNetif_, &ip) != ESP_OK) return {};
     if (ip.ip.addr == 0) return {};

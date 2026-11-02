@@ -35,6 +35,10 @@ public:
         // because the typical provisioning environment has multi-AP coverage
         // and "first BSSID found" is rarely what the user wanted.
         bool     connectToStrongest = true;
+        // esp_netif key of a wired interface ("ETH_DEF"), or nullptr.  While it has
+        // an address the device counts as connected even without Wi-Fi: a client
+        // then offers "Visit device" and does not insist on Wi-Fi settings.
+        const char* wiredNetifKey = nullptr;
     };
 
     EspIdfWiFiBackend();

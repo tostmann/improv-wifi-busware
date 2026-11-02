@@ -148,7 +148,7 @@ void app_main() {
     cfg.device.firmwareName     = "my-firmware";
     cfg.device.firmwareVersion  = "1.0.0";
     cfg.device.deviceName       = "MyDevice";
-    cfg.device.deviceUrl        = nullptr;     // -> http://<ip>
+    cfg.device.deviceUrl        = nullptr;     // -> http://<ip>, or your own, see below
     cfg.onConnected             = &onConnected;
 
     ipw::ImprovWiFi improv{cfg};
@@ -513,3 +513,28 @@ Busware-specific work © 2026 Dirk Tostmann / Busware. The Improv-Serial
 protocol itself is © Open Home Foundation, see [improv-wifi.com][improv-spec].
 
 [upstream-author]: https://github.com/jnthas
+
+## The device URL as the way to a password
+
+`device.deviceUrl` is what a client such as ESP Web Tools offers as "Visit device".
+`{LOCAL_IPV4}` in it is replaced by the current address, and the text is read each
+time it is sent, so it may change at run time. A URL fragment reaches the browser but
+is not sent to the device, and only somebody at the serial port gets to see the URL:
+
+```cpp
+cfg.device.deviceUrl = "http://{LOCAL_IPV4}/#setup=<one-time code>";
+```
+
+A device can use that to set or reset its admin password: the page reads the code from
+the fragment and sends it back with the new password. Holding the device is the proof.
+
+## Ethernet
+
+A device with a wired interface counts as connected while that interface has an
+address, so a client offers "Visit device" and does not insist on Wi-Fi settings:
+
+```cpp
+ipw::EspIdfWiFiBackend::Options opts;
+opts.wiredNetifKey = "ETH_DEF";
+ipw::EspIdfWiFiBackend backend{opts};
+```
