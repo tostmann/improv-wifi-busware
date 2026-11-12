@@ -537,10 +537,11 @@ the fragment and sends it back with the new password. Holding the device is the 
 
 ## Ethernet
 
-With the IDF backend, a device with a wired interface counts as connected while
-that interface has an address: Get Current State (`0x02`) reports it as
-provisioned, so a client offers "Visit device" and does not insist on Wi-Fi
-settings:
+A device with a wired interface counts as connected while that interface has
+an address: Get Current State (`0x02`) reports it as provisioned with the
+wired URL, so a client offers "Visit device" and does not insist on Wi-Fi
+settings. A Wi-Fi provisioning attempt still reports its own result. With the
+IDF backend:
 
 ```cpp
 ipw::EspIdfWiFiBackend::Options opts;
@@ -554,8 +555,9 @@ address. With that, ESP Web Tools 10.5 and later offer the online dashboard
 options for a device that has no Wi-Fi settings.
 
 On the Arduino facade the `WiFi` class knows nothing about a wired
-interface such as a W5500, so the application reports it. There it only feeds
-Get Network State; Get Current State keeps reporting the Wi-Fi provisioning:
+interface such as a W5500, so the application reports it; from then on both
+`0x02` and `0x07` treat it as above. The facade's own `isConnected()` keeps
+meaning Wi-Fi:
 
 ```cpp
 static bool wiredInterface(char* ip, size_t len) {

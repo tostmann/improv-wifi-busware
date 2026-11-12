@@ -70,7 +70,7 @@ public:
     void setWiredInterface(WiredInterface* cb) { wiredCb_ = cb; }
 
     bool tryConnectToWifi(const char* ssid, const char* password);
-    bool isConnected();
+    bool isConnected();  // Wi-Fi only, as before; a wired interface does not count here
 
 private:
     static improv_wifi_busware::Config makeConfig_(ImprovWiFi* self);
@@ -86,8 +86,16 @@ private:
     public:
         WrappedBackend() = default;
         void bind(ImprovWiFi* parent) { parent_ = parent; }
-        bool isConnected() override            { return inner_.isConnected(); }
-        std::string currentIp() override       { return inner_.currentIp(); }
+        // As with the IDF backend's wiredNetifKey, a wired interface with an
+        // address counts as connected: Get Current State (0x02) then reports
+        // PROVISIONED with the wired URL, and a client offers "Visit device"
+        // instead of insisting on Wi-Fi settings.
+        bool isConnected() override            { return inner_.isConnected() || !wiredAddr_().empty(); }
+        std::string currentIp() override {
+            std::string ip = inner_.currentIp();
+            return ip.empty() ? wiredAddr_() : ip;
+        }
+        bool wifiConnected()                   { return inner_.isConnected(); }
         bool hasWiredInterface() override {
             char ip[16];
             return parent_ && parent_->wiredCb_ && parent_->wiredCb_(ip, sizeof(ip));
@@ -107,6 +115,11 @@ private:
         improv_wifi_busware::ApRecord apRecord(int i) override { return inner_.apRecord(i); }
         void clearScan() override              { inner_.clearScan(); }
     private:
+        // The wired interface's usable address, "" while it has none.
+        std::string wiredAddr_() {
+            std::string ip = wiredIp();
+            return ip == "0.0.0.0" ? std::string() : ip;
+        }
         improv_wifi_busware::ArduinoWiFiBackend inner_{};
         ImprovWiFi* parent_ = nullptr;
     };

@@ -82,6 +82,6 @@ bool ImprovWiFi::tryConnectToWifi(const char* ssid, const char* password) {
     return backend_.tryConnect(ssid, password);
 }
 
-bool ImprovWiFi::isConnected() { return backend_.isConnected(); }
+bool ImprovWiFi::isConnected() { return backend_.wifiConnected(); }
 
 #endif  // ARDUINO
