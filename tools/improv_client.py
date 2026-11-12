@@ -96,6 +96,7 @@ class ImprovClient:
     CMD_GET_DEVICE_INFO = 0x03
     CMD_GET_WIFI_NETWORKS = 0x04
     CMD_WIFI_SETTINGS = 0x01
+    CMD_GET_NETWORK_STATE = 0x07
 
     # Packet types
     TYPE_CURRENT_STATE = 0x01
@@ -352,6 +353,32 @@ class ImprovClient:
         print(f"[Device] Info: {info}")
         return info
 
+    def get_network_state(self) -> dict:
+        """Get Network State (0x07): flags as a decimal string, then URL(s) while online."""
+        print("[Client] Requesting network state...")
+        self.send_command(self.CMD_GET_NETWORK_STATE)
+        result = self.read_packet(timeout=2.0)
+        if not result:
+            print("[Error] Timeout waiting for network state")
+            return {}
+        ptype, data = result
+        if ptype == self.TYPE_ERROR:
+            print(f"[Device] Error state 0x{data[0]:02x} (0x02 = command not supported)")
+            return {}
+        strings, pos = [], 2  # skip CMD_ID and TOTAL_LEN
+        while pos < len(data):
+            n = data[pos]
+            strings.append(data[pos + 1:pos + 1 + n].decode('utf-8', errors='ignore'))
+            pos += 1 + n
+        flags = int(strings[0]) if strings and strings[0].isdigit() else 0
+        state = {
+            'online': bool(flags & 0x01), 'wifi': bool(flags & 0x02),
+            'ethernet': bool(flags & 0x04), 'thread': bool(flags & 0x08),
+            'modem': bool(flags & 0x10), 'urls': strings[1:],
+        }
+        print(f"[Device] Network state: flags={flags} {state}")
+        return state
+
     def scan_wifi_networks(self) -> List[dict]:
         """Scan for available WiFi networks."""
         print("[Client] Scanning WiFi networks...")
@@ -473,6 +500,8 @@ Examples:
                         help='Scan available WiFi networks')
     parser.add_argument('--info', action='store_true',
                         help='Get device information')
+    parser.add_argument('--network-state', action='store_true',
+                        help='Get network state (RPC 0x07)')
     parser.add_argument('--validate', action='store_true',
                         help='Validate SSID exists before provisioning (auto-scans first)')
     parser.add_argument('--no-reset', action='store_true',
@@ -507,6 +536,9 @@ Examples:
 
         if args.info:
             client.get_device_info()
+
+        elif args.network_state:
+            client.get_network_state()
 
         elif args.scan:
             client.scan_wifi_networks()

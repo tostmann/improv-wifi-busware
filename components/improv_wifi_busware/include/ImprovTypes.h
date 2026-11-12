@@ -48,7 +48,8 @@ enum Command : uint8_t {
     GET_WIFI_NETWORKS    = 0x04,
     SET_HOSTNAME         = 0x05,
     SET_DEVICE_NAME      = 0x06,
-    IDENTIFY             = 0x07,
+    GET_NETWORK_STATE    = 0x07,
+    IDENTIFY             = 0x07,  // deprecated: not an Improv-Serial command; 0x07 is GET_NETWORK_STATE
     BAD_CHECKSUM         = 0xFF,
 };
 

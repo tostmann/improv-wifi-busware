@@ -100,12 +100,14 @@ private:
     bool dispatchCommand_(const ImprovCommand& cmd);
     void handleWifiSettings_(const std::string& ssid, const std::string& pw);
     void handleGetWifiNetworks_();
+    void handleGetNetworkState_();
     void pumpScan_();
 
     void emitState_(State s);
     void emitError_(Error e);
     void emitRpcResponse_(Command cmd, const std::vector<std::string>& fields);
     void emitDeviceUrl_(Command cmd);
+    std::string deviceUrlFor_(const std::string& ip) const;
     void writeFrame_(FrameType type, const uint8_t* payload, size_t plen);
 
     static ImprovCommand parsePayload_(const uint8_t* data, size_t length, bool withChecksum);

@@ -33,7 +33,7 @@ enum class Command : uint8_t {
     GetWifiNetworks   = 0x04,
     SetHostname       = 0x05,
     SetDeviceName     = 0x06,
-    Identify          = 0x07,
+    GetNetworkState   = 0x07,  // this lib once misread 0x07 as a non-spec "Identify"
     BadChecksum       = 0xFF,
 };
 
@@ -56,6 +56,13 @@ enum class FrameType : uint8_t {
 
 inline constexpr uint8_t kImprovSerialVersion = 0x01;
 inline constexpr uint8_t kCapabilityIdentify  = 0x01;
+
+// Network flags of the Get Network State result (RPC 0x07, improv-wifi.com/serial/).
+inline constexpr uint8_t kNetworkOnline           = 0x01;
+inline constexpr uint8_t kNetworkSupportsWifi     = 0x02;
+inline constexpr uint8_t kNetworkSupportsEthernet = 0x04;
+inline constexpr uint8_t kNetworkSupportsThread   = 0x08;
+inline constexpr uint8_t kNetworkSupportsModem    = 0x10;
 
 struct ImprovCommand {
     Command     command;

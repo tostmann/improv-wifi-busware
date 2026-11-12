@@ -504,6 +504,13 @@ backends pull in target-specific WiFi headers. ESP8266 is supported
 through the Arduino-Core backend (`<ESP8266WiFi.h>`) but has not been
 tested in this repo.
 
+Get Network State (RPC `0x07`) follows the Improv-Serial spec: one RPC
+result with the network flags as a decimal string (`0x01` online, `0x02`
+Wi-Fi, `0x04` Ethernet), then the device URL while the device is online.
+ESP Web Tools 10.5 and later poll it every 2.5 s on their dashboard.
+Releases before this change answered `0x07` with `ERROR_NONE` as a
+non-spec "Identify"; ESP Web Tools then kept timing out.
+
 
 ## License
 
@@ -530,11 +537,32 @@ the fragment and sends it back with the new password. Holding the device is the 
 
 ## Ethernet
 
-A device with a wired interface counts as connected while that interface has an
-address, so a client offers "Visit device" and does not insist on Wi-Fi settings:
+With the IDF backend, a device with a wired interface counts as connected while
+that interface has an address: Get Current State (`0x02`) reports it as
+provisioned, so a client offers "Visit device" and does not insist on Wi-Fi
+settings:
 
 ```cpp
 ipw::EspIdfWiFiBackend::Options opts;
 opts.wiredNetifKey = "ETH_DEF";
 ipw::EspIdfWiFiBackend backend{opts};
+```
+
+Get Network State (RPC `0x07`) reports the same interface: "supports
+Ethernet" whenever it exists, "online" and the device URL once it has an
+address. With that, ESP Web Tools 10.5 and later offer the online dashboard
+options for a device that has no Wi-Fi settings.
+
+On the Arduino facade the `WiFi` class knows nothing about a wired
+interface such as a W5500, so the application reports it. There it only feeds
+Get Network State; Get Current State keeps reporting the Wi-Fi provisioning:
+
+```cpp
+static bool wiredInterface(char* ip, size_t len) {
+    if (!ethPresent) return false;                 // no wired interface on this board
+    const IPAddress a = ETH.localIP();
+    snprintf(ip, len, "%s", a == IPAddress(0, 0, 0, 0) ? "" : a.toString().c_str());
+    return true;
+}
+improvSerial.setWiredInterface(wiredInterface);
 ```

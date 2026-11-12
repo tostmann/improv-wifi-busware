@@ -47,6 +47,8 @@ public:
 
     bool        isConnected() override;
     std::string currentIp() override;
+    bool        hasWiredInterface() override;
+    std::string wiredIp() override;
     bool        tryConnect(const char* ssid, const char* password) override;
 
     void     startScan() override;

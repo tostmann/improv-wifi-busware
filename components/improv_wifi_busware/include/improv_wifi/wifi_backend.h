@@ -27,6 +27,13 @@ public:
     virtual bool        isConnected() = 0;
     virtual std::string currentIp()   = 0;  // "1.2.3.4" or "" when not connected.
 
+    // Get Network State (RPC 0x07). The defaults describe a device whose only
+    // interface is Wi-Fi; a backend that also drives a wired interface overrides
+    // both. hasWiredInterface(): the interface exists (link and address are not
+    // required). wiredIp(): its IPv4 address, "" while it has none.
+    virtual bool        hasWiredInterface() { return false; }
+    virtual std::string wiredIp()           { return {}; }
+
     // Synchronous connect. Blocking up to a handful of seconds is acceptable
     // here; the Improv-Serial flow waits for a result before continuing.
     virtual bool tryConnect(const char* ssid, const char* password) = 0;

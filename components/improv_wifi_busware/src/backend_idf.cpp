@@ -157,6 +157,15 @@ std::string EspIdfWiFiBackend::currentIp() {
     return std::string(buf);
 }
 
+bool EspIdfWiFiBackend::hasWiredInterface() {
+    return opts_.wiredNetifKey && esp_netif_get_handle_from_ifkey(opts_.wiredNetifKey) != nullptr;
+}
+
+std::string EspIdfWiFiBackend::wiredIp() {
+    return opts_.wiredNetifKey ? netifIp(esp_netif_get_handle_from_ifkey(opts_.wiredNetifKey))
+                               : std::string();
+}
+
 bool EspIdfWiFiBackend::tryConnect(const char* ssid, const char* password) {
     if (!baseInit_ || !ssid) return false;
 

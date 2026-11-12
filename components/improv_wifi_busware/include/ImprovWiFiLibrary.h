@@ -39,6 +39,7 @@ public:
     typedef void(OnImprovError)(ImprovTypes::Error);
     typedef void(OnImprovConnected)(const char* ssid, const char* password);
     typedef bool(CustomConnectWiFi)(const char* ssid, const char* password);
+    typedef bool(WiredInterface)(char* ip, size_t len);
 
     explicit ImprovWiFi(Stream* serial)
         : serial_(serial), backend_(),
@@ -62,6 +63,12 @@ public:
     void onImprovConnected(OnImprovConnected* cb) { onConnectedCb_ = cb; }
     void setCustomConnectWiFi(CustomConnectWiFi* cb) { customConnectCb_ = cb; }
 
+    // Get Network State (RPC 0x07) for a wired interface the Arduino WiFi class
+    // does not know about, such as a W5500. The callback returns false while the
+    // device has none; otherwise it writes the interface's IPv4 address to ip
+    // ("" while it has no address) and returns true.
+    void setWiredInterface(WiredInterface* cb) { wiredCb_ = cb; }
+
     bool tryConnectToWifi(const char* ssid, const char* password);
     bool isConnected();
 
@@ -81,6 +88,16 @@ private:
         void bind(ImprovWiFi* parent) { parent_ = parent; }
         bool isConnected() override            { return inner_.isConnected(); }
         std::string currentIp() override       { return inner_.currentIp(); }
+        bool hasWiredInterface() override {
+            char ip[16];
+            return parent_ && parent_->wiredCb_ && parent_->wiredCb_(ip, sizeof(ip));
+        }
+        std::string wiredIp() override {
+            char ip[16] = {0};
+            if (!parent_ || !parent_->wiredCb_ || !parent_->wiredCb_(ip, sizeof(ip))) return {};
+            ip[sizeof(ip) - 1] = '\0';
+            return std::string(ip);
+        }
         bool tryConnect(const char* s, const char* p) override {
             if (parent_ && parent_->customConnectCb_) return parent_->customConnectCb_(s, p);
             return inner_.tryConnect(s, p);
@@ -101,6 +118,7 @@ private:
     OnImprovError*       onErrorCb_       = nullptr;
     OnImprovConnected*   onConnectedCb_   = nullptr;
     CustomConnectWiFi*   customConnectCb_ = nullptr;
+    WiredInterface*      wiredCb_         = nullptr;
 
     // Storage for device-info strings so ChipFamily/string lifetime is owned
     // by the facade, not the caller's stack.

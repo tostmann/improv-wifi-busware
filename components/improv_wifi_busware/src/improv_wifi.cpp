@@ -183,9 +183,8 @@ bool ImprovWiFi::dispatchCommand_(const ImprovCommand& cmd) {
             handleGetWifiNetworks_();
             return true;
 
-        case Command::Identify:
-            // Optional cosmetic command; spec allows acknowledging with ERROR_NONE.
-            emitError_(Error::None);
+        case Command::GetNetworkState:
+            handleGetNetworkState_();
             return true;
 
         default:
@@ -241,6 +240,39 @@ void ImprovWiFi::handleGetWifiNetworks_() {
     scanPhase_ = ScanPhase::Awaiting;
     // The application must drive tick() to poll completion; pumpScan_() will
     // emit per-AP frames + terminator once the backend reports a result.
+}
+
+// "0.0.0.0" is what an interface reports between association and its lease.
+static std::string usableIp(const std::string& ip) {
+    return ip == "0.0.0.0" ? std::string() : ip;
+}
+
+// Improv-Serial 0x07: one RPC result, the network flags as a decimal string,
+// then -- only while the device is online -- the URL a successful
+// WIFI_SETTINGS returns. ESP Web Tools 10.5 polls this every 2.5 s on its
+// dashboard and stops only on a result or on ERROR_UNKNOWN_RPC; the ERROR_NONE
+// this lib used to send for its former "Identify" left it timing out.
+void ImprovWiFi::handleGetNetworkState_() {
+    uint8_t     flags = 0;
+    std::string ip;
+    if (cfg_.backend) {
+        flags |= kNetworkSupportsWifi;
+        ip = usableIp(cfg_.backend->currentIp());
+        if (cfg_.backend->hasWiredInterface()) {
+            flags |= kNetworkSupportsEthernet;
+            if (ip.empty()) ip = usableIp(cfg_.backend->wiredIp());
+        }
+    }
+    if (!ip.empty()) flags |= kNetworkOnline;
+    std::vector<std::string> fields{ std::to_string(flags) };
+    if (!ip.empty()) {
+        // An RPC result carries at most 253 bytes of fields (emitRpcResponse_).
+        // A URL that does not fit next to the flags is left out, so the answer
+        // stays a result instead of turning into ERROR_UNKNOWN.
+        std::string url = deviceUrlFor_(ip);
+        if (1 + fields[0].size() + 1 + url.size() <= 253) fields.push_back(std::move(url));
+    }
+    emitRpcResponse_(Command::GetNetworkState, fields);
 }
 
 void ImprovWiFi::pumpScan_() {
@@ -333,20 +365,19 @@ void ImprovWiFi::emitRpcResponse_(Command cmd, const std::vector<std::string>& f
 }
 
 void ImprovWiFi::emitDeviceUrl_(Command cmd) {
-    std::string ip = cfg_.backend ? cfg_.backend->currentIp() : "";
-    std::string url;
-    if (dev_.deviceUrl && *dev_.deviceUrl) {
-        url = dev_.deviceUrl;
-        const std::string token = "{LOCAL_IPV4}";
-        size_t at = 0;
-        while ((at = url.find(token, at)) != std::string::npos) {
-            url.replace(at, token.size(), ip);
-            at += ip.size();
-        }
-    } else {
-        url = "http://" + ip;
+    emitRpcResponse_(cmd, { deviceUrlFor_(cfg_.backend ? cfg_.backend->currentIp() : "") });
+}
+
+std::string ImprovWiFi::deviceUrlFor_(const std::string& ip) const {
+    if (!dev_.deviceUrl || !*dev_.deviceUrl) return "http://" + ip;
+    std::string url = dev_.deviceUrl;
+    const std::string token = "{LOCAL_IPV4}";
+    size_t at = 0;
+    while ((at = url.find(token, at)) != std::string::npos) {
+        url.replace(at, token.size(), ip);
+        at += ip.size();
     }
-    emitRpcResponse_(cmd, { url });
+    return url;
 }
 
 void ImprovWiFi::writeFrame_(FrameType type, const uint8_t* payload, size_t plen) {
