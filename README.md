@@ -477,6 +477,19 @@ device, no browser needed:
       -o /tmp/test_parser && /tmp/test_parser
   ```
 
+- **`tests/test_network_state.cpp`** — host-side C++ unit test for Get
+  Network State (RPC 0x07): flags and device URL with Wi-Fi and a wired
+  interface, online and offline, the URL length limit, and no answer
+  once the window has closed:
+
+  ```bash
+  g++ -std=c++17 -Wall -Wextra -O2 \
+      -I components/improv_wifi_busware/include \
+      components/improv_wifi_busware/src/improv_wifi.cpp \
+      tests/test_network_state.cpp \
+      -o /tmp/test_network_state && /tmp/test_network_state
+  ```
+
 Always pass `--port` explicitly to the on-device scripts. Auto-detect on
 multi-board lab hosts will frequently pick the wrong device.
 
@@ -511,6 +524,7 @@ improv-wifi-busware/
 │   ├── improv_client.py             host-side Improv-Serial client
 │   └── test_lifecycle.py            regression test for the 120 s contract
 ├── tests/
+│   ├── test_network_state.cpp       host-side unit test for RPC 0x07
 │   ├── test_parser.cpp              host-side unit test for the parser
 │   └── test_serial_filter.cpp       host-side unit test for SerialFilter
 ├── html/                            ESP Web Tools landing page
