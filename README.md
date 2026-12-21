@@ -214,6 +214,14 @@ class WiFiBackend {  // implement your own or use the bundled ones
 };
 ```
 
+`feedByte()` and `feedBytes()` take any byte stream: bytes outside an
+Improv frame are dropped, and a byte that breaks a partial match is
+checked as the start of a new frame — so a frame that directly follows
+a stray `I` or a partial magic such as `IMP` is still answered. Bytes
+that follow a frame cut off after its version byte, however, are read
+as the rest of that frame, so a frame right behind it can still be
+lost.
+
 The bundled backends:
 
 - **`EspIdfWiFiBackend`** (`<improv_wifi/idf_backend.h>`): `esp_wifi_*`,
@@ -455,6 +463,20 @@ device, no browser needed:
       -o /tmp/test_serial_filter && /tmp/test_serial_filter
   ```
 
+- **`tests/test_parser.cpp`** — host-side C++ unit test for the frame
+  parser behind `feedByte()`/`feedBytes()`. Sends a request alone and
+  behind stray bytes, a partial magic (`I`, `IMP`, …), a bare `IMPROV`
+  or a request cut off before its checksum, at once and byte by byte,
+  then after a request with a bad checksum, and twice back to back:
+
+  ```bash
+  g++ -std=c++17 -Wall -Wextra -O2 \
+      -I components/improv_wifi_busware/include \
+      components/improv_wifi_busware/src/improv_wifi.cpp \
+      tests/test_parser.cpp \
+      -o /tmp/test_parser && /tmp/test_parser
+  ```
+
 Always pass `--port` explicitly to the on-device scripts. Auto-detect on
 multi-board lab hosts will frequently pick the wrong device.
 
@@ -489,6 +511,7 @@ improv-wifi-busware/
 │   ├── improv_client.py             host-side Improv-Serial client
 │   └── test_lifecycle.py            regression test for the 120 s contract
 ├── tests/
+│   ├── test_parser.cpp              host-side unit test for the parser
 │   └── test_serial_filter.cpp       host-side unit test for SerialFilter
 ├── html/                            ESP Web Tools landing page
 └── README.md

@@ -63,7 +63,13 @@ void ImprovWiFi::parseByte_(uint8_t b) {
             }
         }
     } else {
+        // Mismatch: drop the partial frame, but check the breaking byte as
+        // the start of a new one. Otherwise a frame right behind a stray
+        // "I" or a partial magic ("IMP") is lost. Inside the magic 'I'
+        // occurs only at position 0, so there this is the only possible
+        // restart.
         pos_ = 0;
+        if (acceptByteAt_(0, b)) buf_[pos_++] = b;
     }
 }
 
