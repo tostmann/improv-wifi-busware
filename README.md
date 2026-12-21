@@ -361,7 +361,10 @@ The filter routes every byte to exactly one sink:
 * bytes that **are** part of a fully-matched Improv frame go to the lib;
 * a stray `I` followed by a non-`M` is held back, then flushed to the
   console as a single block — so a user who literally types `I<enter>`
-  on the console still sees their `I` echoed normally.
+  on the console still sees their `I` echoed normally;
+* if the byte that breaks the match is itself an `I`, it is held back as
+  the start of a new match — so a frame that directly follows a stray `I`
+  or a partial magic such as `IMP` still reaches the lib.
 
 Outside the Improv window, simply stop calling `filter.feed()` (or detach
 the filter from the transport) and the console gets the raw byte stream
@@ -440,8 +443,9 @@ device, no browser needed:
 - **`tests/test_serial_filter.cpp`** — host-side C++ unit test for the
   `SerialFilter` state machine. Exercises clean frames, byte-by-byte
   feed, partial-magic hold-back, the console-echo bug the filter was
-  built to defeat, null sinks, `reset()`, max-len payloads, and stray
-  bytes between frames. No hardware required — runs in milliseconds:
+  built to defeat, null sinks, `reset()`, max-len payloads, stray
+  bytes between frames, and frames that directly follow a partial
+  magic. No hardware required — runs in milliseconds:
 
   ```bash
   g++ -std=c++17 -Wall -Wextra -O2 \

@@ -226,6 +226,32 @@ void test_strayI_betweenFrames() {
           "console bytes in order");
 }
 
+void test_frameRightAfterPartialMagic() {
+    // A frame directly behind a stray 'I' or a partial magic: the byte that
+    // breaks the match is itself an 'I' and must start the next match, or
+    // the whole frame (here WIFI_SETTINGS with SSID and password) ends up on
+    // the console. "IMPRI" breaks twice before the real magic starts.
+    // Fed at once and byte by byte.
+    auto frame = makeFrame(0x03, {0x01, 0x07, 0x02, 'n', 'e', 0x03, 'p', 'w', 'd'});
+    for (const char* pre : {"I", "IMP", "IMPRO", "IMPRI"}) {
+        for (int byteWise = 0; byteWise < 2; ++byteWise) {
+            SerialFilter f; Sink con, imp; wireUp(f, con, imp);
+            const std::vector<uint8_t> prefix(pre, pre + std::strlen(pre));
+            std::vector<uint8_t> stream = prefix;
+            stream.insert(stream.end(), frame.begin(), frame.end());
+            if (byteWise) {
+                for (auto b : stream) f.feed(&b, 1);
+            } else {
+                f.feed(stream.data(), stream.size());
+            }
+            const std::string what = std::string("\"") + pre + "\" + frame" +
+                                     (byteWise ? ", byte by byte" : "");
+            CHECK(imp.bytes == frame,  (what + ": improv sink got the frame").c_str());
+            CHECK(con.bytes == prefix, (what + ": console got only the prefix").c_str());
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -241,6 +267,7 @@ int main() {
     test_zeroLengthPayload();
     test_largePayload_255();
     test_strayI_betweenFrames();
+    test_frameRightAfterPartialMagic();
 
     std::printf("%d/%d checks passed\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;

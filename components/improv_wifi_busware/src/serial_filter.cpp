@@ -43,12 +43,21 @@ void SerialFilter::feed(const uint8_t* data, size_t len) {
                 }
             } else {
                 // Magic mismatch — flush the held-back partial-magic bytes
-                // (e.g. user typed "I" then "<enter>") AND the current byte
-                // back to the console as one block.
+                // (e.g. user typed "I" then "<enter>") to the console.
                 if (toConsole_) toConsole_(hold_, holdN_, consoleU_);
-                if (toConsole_) toConsole_(&b, 1, consoleU_);
-                holdN_ = 0;
-                phase_ = Phase::Idle;
+                if (b == kMagic[0]) {
+                    // The breaking byte may itself start the magic
+                    // ("IIMPROV", "IMPIMPROV"): hold it as a new start, or
+                    // a frame right behind a stray "I" would go to the
+                    // console in full. 'I' occurs in the magic only at
+                    // position 0, so this is the only possible restart.
+                    hold_[0] = b;
+                    holdN_   = 1;
+                } else {
+                    if (toConsole_) toConsole_(&b, 1, consoleU_);
+                    holdN_ = 0;
+                    phase_ = Phase::Idle;
+                }
             }
             break;
 

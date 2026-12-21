@@ -33,7 +33,9 @@ namespace improv_wifi_busware {
 // The filter holds back lone partial-magic bytes (e.g. a stray "I" the user
 // just typed) and flushes them to the console sink atomically when the next
 // byte breaks the magic match — so a typed "I<enter>" still reaches the
-// console as it would without the filter.
+// console as it would without the filter. If the breaking byte is itself an
+// "I", it is held as the start of a new match, so a frame that directly
+// follows a stray "I" or a partial magic ("IMP") is still recognized.
 //
 // Threading
 // ---------
